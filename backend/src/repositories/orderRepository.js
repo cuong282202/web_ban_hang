@@ -130,8 +130,25 @@ const decrementStock = async (productId, quantity) => {
   const result = await new sql.Request()
     .input('pid', sql.Int, productId)
     .input('qty', sql.Int, quantity)
-    .query(`UPDATE Products SET stock = stock - @qty
-            WHERE id = @pid AND stock >= @qty`);
+    .query(`
+      UPDATE Products 
+      SET 
+        stock = stock - @qty,
+        -- Kịch bản trừ suất giảm giá thông minh:
+        discount_quantity = CASE 
+          -- Nếu sản phẩm đang giảm giá (discount_percent > 0)
+          WHEN discount_percent > 0 THEN 
+            CASE 
+              -- Trừ xong vẫn còn hoặc bằng 0 thì trừ bình thường
+              WHEN discount_quantity - @qty >= 0 THEN discount_quantity - @qty
+              -- Trừ xong bị âm thì đưa về 0 (hết suất)
+              ELSE 0 
+            END
+          -- Nếu không giảm giá thì giữ nguyên
+          ELSE discount_quantity 
+        END
+      WHERE id = @pid AND stock >= @qty
+    `);
   return result.rowsAffected[0];
 };
 

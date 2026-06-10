@@ -152,9 +152,15 @@ const getDiscountedProducts = async (req, res) => {
 // PUT /api/products/bulk-discount — admin áp giảm giá cho nhiều sản phẩm cùng lúc
 const bulkUpdateDiscount = async (req, res) => {
   try {
-    const { ids, discount_percent } = req.body || {};
-    const affected = await productService.bulkUpdateDiscount(ids, discount_percent);
-    res.json({ message: `Đã cập nhật ${affected} sản phẩm`, affected });
+    const { ids } = req.body || {};
+    
+    // Đón đầu cả 2 kiểu đặt tên camelCase từ React hoặc snake_case từ database
+    const pct = req.body.discount_percent !== undefined ? req.body.discount_percent : req.body.discountPercent;
+    const qty = req.body.discount_quantity !== undefined ? req.body.discount_quantity : req.body.discountQuantity;
+
+    // Truyền cả 2 tham số xuống tầng Service
+    const affected = await productService.bulkUpdateDiscount(ids, pct, qty);
+    res.json({ message: `Đã cập nhật thành công ${affected} sản phẩm`, affected });
   } catch (error) {
     if (error.status) return res.status(error.status).json({ message: error.message });
     console.error('❌ Lỗi bulkUpdateDiscount:', error);

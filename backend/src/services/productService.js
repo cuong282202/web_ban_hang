@@ -1,10 +1,9 @@
 const productRepository = require('../repositories/productRepository');
 
-// Thay thế đoạn cũ bằng đoạn này
 const fetchAllProducts = async (page = 1, limit = 10) => {
-  // Chuyển tiếp page và limit xuống tầng Repository để chạy SQL
   return await productRepository.getAllProducts(page, limit);
 };
+
 const fetchProductById = async (id) => {
   const records = await productRepository.getProductById(id);
   if (records.length === 0) return null;
@@ -20,7 +19,6 @@ const fetchProductsByCategory = async (filters) => {
   return await productRepository.getProductsByCategory(filters);
 };
 
-// Chuẩn hóa & kẹp giảm giá vào khoảng [0, 100]
 const normalizeDiscount = (raw) => {
   const n = parseInt(raw);
   if (Number.isNaN(n)) return 0;
@@ -43,7 +41,10 @@ const createProduct = async (data) => {
     images:      data.images || null,   // JSON string
     sizes:       data.sizes  || null,   // JSON string
     colors:      data.colors || null,   // JSON string
-    discount_percent: normalizeDiscount(data.discount_percent),
+    
+    // Đón cả 2 kiểu chữ (camelCase và snake_case) + Thêm số lượng giảm giá khi tạo mới
+    discount_percent: normalizeDiscount(data.discount_percent !== undefined ? data.discount_percent : data.discountPercent),
+    discount_quantity: parseInt(data.discount_quantity !== undefined ? data.discount_quantity : data.discountQuantity) || 0,
   });
 };
 
@@ -69,7 +70,10 @@ const updateProduct = async (id, data) => {
     images:      images || null,
     sizes:       data.sizes  || null,
     colors:      data.colors || null,
-    discount_percent: normalizeDiscount(data.discount_percent),
+    
+    // Đón cả 2 kiểu chữ + Thêm cập nhật số lượng giảm giá khi sửa sản phẩm lẻ
+    discount_percent: normalizeDiscount(data.discount_percent !== undefined ? data.discount_percent : data.discountPercent),
+    discount_quantity: parseInt(data.discount_quantity !== undefined ? data.discount_quantity : data.discountQuantity) || 0,
   });
 
   if (records.length === 0) return null;
@@ -97,12 +101,15 @@ const fetchDiscountedProducts = async () => {
   return await productRepository.getDiscountedProducts();
 };
 
-const bulkUpdateDiscount = async (ids, discountPercent) => {
+// Nhận 3 tham số để cập nhật đồng bộ cho cả chức năng giảm giá hàng loạt
+const bulkUpdateDiscount = async (ids, discountPercent, discountQuantity) => {
   if (!Array.isArray(ids) || ids.length === 0) {
     throw { status: 400, message: 'Danh sách sản phẩm trống' };
   }
   const pct = normalizeDiscount(discountPercent);
-  return await productRepository.bulkUpdateDiscount(ids, pct);
+  const qty = parseInt(discountQuantity) || 0; // Ép kiểu số lượng về số nguyên an toàn
+  
+  return await productRepository.bulkUpdateDiscount(ids, pct, qty);
 };
 
 const bulkDelete = async (ids) => {

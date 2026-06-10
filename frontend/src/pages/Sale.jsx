@@ -205,10 +205,45 @@ export default function Sale() {
                 <p className="text-sm mt-1">Quản trị viên có thể thêm mức giảm giá cho sản phẩm trong trang Admin.</p>
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
                 {filtered.map((p) => {
                   const saved = p.price - p._salePrice
-                  return (
+                  
+                  // KIỂM TRA ĐIỀU KIỆN HẾT HÀNG (Hết kho tổng HOẶC Hết suất sale)
+                  const isOutOfStock = p.stock <= 0 || (p.discount_percent > 0 && p.discount_quantity <= 0);
+
+                  return isOutOfStock ? (
+                    // ❌ GIAO DIỆN KHI HẾT HÀNG (Dùng thẻ div, không cho click, làm mờ ảnh)
+                    <div key={p.id} className="group cursor-not-allowed select-none opacity-60">
+                      <div className="relative aspect-[3/4] bg-gray-100 rounded-xl overflow-hidden">
+                        <img
+                          src={p.image_url || 'https://via.placeholder.com/400x533?text=No+Image'}
+                          alt={p.name}
+                          className="w-full h-full object-cover grayscale"
+                        />
+                        <span className="absolute top-2 left-2 bg-gray-400 text-white text-xs font-black px-2.5 py-1 rounded-full">
+                          -{p.discount_percent}%
+                        </span>
+                        {/* Overlay chữ Hết Hàng */}
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/10 backdrop-blur-[1px]">
+                          <span className="bg-gray-900 text-white text-xs font-bold px-3 py-1.5 rounded-md uppercase tracking-wider shadow-md">
+                            Hết hàng
+                          </span>
+                        </div>
+                      </div>
+                      <div className="mt-3">
+                        <p className="text-sm text-gray-500 font-medium line-clamp-2">
+                          {p.name}
+                        </p>
+                        <div className="flex items-center gap-2 mt-1 flex-wrap">
+                          <span className="text-sm font-bold text-gray-500">{formatVND(p._salePrice)}</span>
+                          <span className="text-xs text-gray-400 line-through">{formatVND(p.price)}</span>
+                        </div>
+                        <p className="text-[11px] text-red-400 font-semibold mt-0.5">Đã hết suất khuyến mãi</p>
+                      </div>
+                    </div>
+                  ) : (
+                    // ✅ GIAO DIỆN KHI CÒN HÀNG (Giữ nguyên thẻ Link của bạn)
                     <Link key={p.id} to={`/product/${p.id}`} className="group">
                       <div className="relative aspect-[3/4] bg-gray-100 rounded-xl overflow-hidden">
                         <img

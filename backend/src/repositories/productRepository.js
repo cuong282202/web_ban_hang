@@ -112,7 +112,7 @@ const getProductsByCategory = async (filters) => {
 };
 
 const createProduct = async (data) => {
-  const { name, description, price, image_url, stock, category, subcategory, images, sizes, colors, discount_percent } = data;
+  const { name, description, price, image_url, stock, category, subcategory, images, sizes, colors, discount_percent, discount_quantity } = data;
   const result = await new sql.Request()
     .input('name', sql.NVarChar, name)
     .input('description', sql.NVarChar, description)
@@ -125,9 +125,10 @@ const createProduct = async (data) => {
     .input('sizes',  sql.NVarChar(sql.MAX), sizes  || null)
     .input('colors', sql.NVarChar(sql.MAX), colors || null)
     .input('discount_percent', sql.Int, discount_percent || 0)
-    .query(`INSERT INTO Products (name, description, price, image_url, stock, category, subcategory, images, sizes, colors, discount_percent)
+    .input('discount_quantity', sql.Int, discount_quantity || 0)
+    .query(`INSERT INTO Products (name, description, price, image_url, stock, category, subcategory, images, sizes, colors, discount_percent, discount_quantity)
             OUTPUT INSERTED.*
-            VALUES (@name, @description, @price, @image_url, @stock, @category, @subcategory, @images, @sizes, @colors, @discount_percent)`);
+            VALUES (@name, @description, @price, @image_url, @stock, @category, @subcategory, @images, @sizes, @colors, @discount_percent, @discount_quantity)`);
   return result.recordset[0];
 };
 
@@ -168,7 +169,7 @@ const getProductImageUrl = async (id) => {
 };
 
 const updateProduct = async (id, data) => {
-  const { name, description, price, image_url, stock, category, subcategory, images, sizes, colors, discount_percent } = data;
+  const { name, description, price, image_url, stock, category, subcategory, images, sizes, colors, discount_percent, discount_quantity } = data;
   const result = await new sql.Request()
     .input('id', sql.Int, id)
     .input('name', sql.NVarChar, name)
@@ -182,11 +183,13 @@ const updateProduct = async (id, data) => {
     .input('sizes',  sql.NVarChar(sql.MAX), sizes  || null)
     .input('colors', sql.NVarChar(sql.MAX), colors || null)
     .input('discount_percent', sql.Int, discount_percent || 0)
+    .input('discount_quantity', sql.Int, discount_quantity || 0)
     .query(`UPDATE Products
             SET name = @name, description = @description, price = @price, image_url = @image_url,
                 stock = @stock, category = @category, subcategory = @subcategory,
                 images = @images, sizes = @sizes, colors = @colors,
-                discount_percent = @discount_percent
+                discount_percent = @discount_percent,
+                discount_quantity = @discount_quantity
             WHERE id = @id;
             SELECT * FROM Products WHERE id = @id`);
   return result.recordset;
@@ -201,14 +204,19 @@ const bindIdsToRequest = (request, ids) => {
   }).join(',');
 };
 
-// Cập nhật discount_percent cho nhiều sản phẩm cùng lúc. Trả về số dòng bị ảnh hưởng.
-const bulkUpdateDiscount = async (ids, discountPercent) => {
+// Cập nhật discount_percent và discount_quantity cho nhiều sản phẩm cùng lúc.
+const bulkUpdateDiscount = async (ids, discountPercent, discountQuantity = 0) => {
   if (!Array.isArray(ids) || ids.length === 0) return 0;
   const request = new sql.Request();
+  
   request.input('pct', sql.Int, discountPercent);
+  request.input('qty', sql.Int, discountQuantity);
+  
   const placeholders = bindIdsToRequest(request, ids);
   const result = await request.query(
-    `UPDATE Products SET discount_percent = @pct WHERE id IN (${placeholders})`
+    `UPDATE Products 
+     SET discount_percent = @pct, discount_quantity = @qty 
+     WHERE id IN (${placeholders})`
   );
   return result.rowsAffected[0];
 };
@@ -251,7 +259,6 @@ const deleteProduct = async (id) => {
     .query('DELETE FROM Products WHERE id = @id');
   return result.rowsAffected[0];
 };
-
 module.exports = {
   getAllProducts,
   getProductById,
